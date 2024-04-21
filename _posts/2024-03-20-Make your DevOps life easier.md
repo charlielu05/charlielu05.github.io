@@ -1,6 +1,8 @@
 ---
 layout: single
+classes: wide
 title: "'Make' your DevOps life easier"
+full-width: true
 ---
 One of the common tasks you need to set up in your CICD pipeline is to assume an AWS role or run some program/scripts /commands such as bash, cloudformation or terraform.
 
@@ -37,8 +39,8 @@ For our example, we use Cloudformation as our IaC and create change-sets for dep
 5. We wait for the change-set to complete before moving on to later downstream tasks.
 
 {% raw %}
-```YAML
-name: $(TeamProject)_$(Build.DefinitionName)_$(SourceBranchName)_$(Date:yyyyMMdd)$(Rev:.r)_mwaa_infra_pipeline
+```yaml
+name: mwaa_infra_pipeline
 
 pool:
   name: 'Azure Pipelines'
@@ -167,14 +169,16 @@ stages:
             export ENVIRONMENT=${{ variables.Env }}
             echo $ENVIRONMENT
             make wait-complete-mwaa-changeset
-{% endraw %}
 ```
+{% endraw %}
+
 There is quite a bit happening here but if we look at the general pattern, every single task is just running the `AWSShellScript` task (we use this since it automates the AWS CLI installation but there is nothing stopping you from adding the installation as an additional Make target) and we export an environment variable depending on the branch we are on. For example, `feature/*` maps to the development environment, `test/*` maps to the staging/test environment and `main` maps to the production environment. This `ENVIRONMENT` environment variable is used by the Makefile to source the correct configuration, more detail on that in the Makefile section.
 
 Each task is just running a Make target command, resulting in minimal drift between your development workflow and what gets actually executed on the CICD platform.
 
+
 ### Makefile
-```Makefile
+```shell
 SHELL := /bin/bash
 
 include ./scripts/helpers.mk
@@ -215,7 +219,8 @@ delete-mwaa-stack:
 	$(MAKE) delete-stack
 ```
 ### helpers.mk
-```Makefile
+
+```shell
 .SILENT: *
 .PHONY: *
 .ONESHELL:
@@ -273,16 +278,17 @@ delete-stack:
 	aws sts get-caller-identity
 
 	aws cloudformation delete-stack --stack-name ${STACK_NAME}
-
 ```
+
+
 Let’s go through the Makefile in detail.
 
-```Makefile
+```shell
 include ./scripts/helpers.mk
 ```
 Make allows us to include additional Makefiles using `include ./scripts/helpers.mk` , we use this to separate out the “functions” in an effort to avoid having to have one single huge Makefile.
 
-```Makefile
+```shell
 STACK_NAME=mwaa
 ENVIRONMENT ?= dev
 ```
@@ -290,7 +296,7 @@ In this line we set the `STACK_NAME` environment variable, this is more specific
 
 The default `ENVIRONMENT` is set as `dev` if not explicitly set, this applies generally when doing development work and avoids having to leave instructions to the developer on what environment variables they need to source or set before they can start working.
 
-```Makefile
+```shell
 source ./envs/$(ENVIRONMENT)/infra-base.env
 source ./envs/$(ENVIRONMENT)/infra-mwaa.env
 ```
@@ -299,7 +305,7 @@ Where in the `envs` folder we have `dev, test and prod`  folders that contains `
 
 Let’s see what’s in one of these .env files:
 **infra-base.env**
-```Shell
+```shell
 # environment variables for development testing
 export TARGET_AWS_ACCOUNT_ID=<AWS Account ID>
 export TARGET_ACCOUNT_ROLE_SESSION_NAME=ado-ops-cicd-role
@@ -312,7 +318,7 @@ export TAG_ENVIRONMENT=Development
 The `infra-base.env`  file contains general infrastructure environment variables that applies to all Cloudformation deployments for that specific environment, for example the S3 bucket, AWS account ID and target role name.
 
 **infra-mwaa.env**
-```Shell
+```shell
 # environment variables for deploying mwaa s3 bucket
 export TEMPLATE_BODY='cfn/mwaa-provisioning/main-stack.yaml'
 export PARAMETERS_FILE='cfn/parameters/mwaa/dev-params.json'
@@ -320,7 +326,7 @@ export PARAMETERS_FILE='cfn/parameters/mwaa/dev-params.json'
 The infra-mwaa.env file contains environment variables that are specific to our MWAA infra deployment, specifically the TEMPLATE_BODY and PARAMETERS_FILE environment variables can be swapped out to another file if we want to deploy a different Cloudformation stack with different parameter overrides for Cloudformation.
 
 For managing our Cloudformation IaC deployments, these are the Make targets we are concerned with:
-```Makefile
+```shell
 create-mwaa-changeset:
 	source ./envs/$(ENVIRONMENT)/infra-base.env
 	source ./envs/$(ENVIRONMENT)/infra-mwaa.env
@@ -355,7 +361,7 @@ They all follow a similar pattern, sourcing the correct environment variables be
 Now, let’s go into the four main Cloudformation Make targets: create, show, execute and wait.
 
 **Create Change-Set**
-```Makefile
+```shell
 .SILENT: changeset-create
 changeset-create:
 	-@$(set_aws_creds)
@@ -379,7 +385,7 @@ The next line then copies our Cloudformation IaC files into our IaC bucket.
 Finally, we run `aws cloudformation deploy` with various variables and configs that we either set in the Makefile such as `STACK_NAME` or environment variables in the shell such as `TEMPLATE_BODY`, `PARAMETERS_FILE...` from `infra-base.env` and `infra-mwaa.env`.
 
 **Show Change-Set**
-```Makefile
+```shell
 changeset-show:
 	-@$(set_aws_creds)
 
@@ -397,7 +403,7 @@ The next step is getting the randomly generated change-set name from AWS , note 
 Last step displays the changes that will be applied by the change-set.
 
 **Execute Change-Set**
-```Makefile
+```shell
 changeset-execute:
 	-@$(set_aws_creds)
 
@@ -411,7 +417,7 @@ Similar pattern to the previous two tasks, we set credentials, fetch the latest 
 This step is only executed in the CICD pipeline once a manual stage is approved.
 
 **Wait for Change-Set complete**
-```Makefile
+```shell
 changeset-wait:
 	-@$(set_aws_creds)
 
@@ -422,7 +428,8 @@ changeset-wait:
 This task is required since we have downstream tasks that require the infrastructure changes to complete (MWAA sometimes can take up to 30 mins for changes to be complete). We use the built in aws cloudformation wait stack-create-complete command to await our stack to complete.
 
 ### Assuming role and export temporary credentials
-```Makefile
+
+```shell
 define set_aws_creds
 	aws sts assume-role --role-arn arn:aws:iam::$${TARGET_AWS_ACCOUNT_ID}:role/$${TARGET_ROLE_NAME} \
 		--region "$${REGION}" \

@@ -18,7 +18,7 @@ So the reasons I wanted to obtain this certification: <br>
 - I found the control and multitude of cloud services a liberating experience. <br>
 - I wanted to focus on the core instead of always having to worry about context [2]. <br>
 
-As I mentioned in another post ([Why companies fail with Data Science]({% post_url 2021-05-08-Why companies fail with Data Science %})), I believe that no matter what kind of Data Science work you do, unless you're already in a large tech company or FAANGs, there will be some aspect in your work that will involve the cloud in some form. <br>
+I believe that no matter what kind of Data Science work you do, unless you're already in a large tech company or FAANGs, there will be some aspect in your work that will involve the cloud in some form. <br>
 
 In order to be an effective Data Scientist it is therefore necessary that you understand the basic ideas on how to utilise the cloud. This will not only help you work together with your Data Engineers and UI/UX developers but also help you be a more valuable member of your team. <br>
 
